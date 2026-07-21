@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Student Ledger · FastAPI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ===== Header : report-card banner with wax-seal badge ===== -->
+  <header class="banner">
+    <div class="banner__inner">
+      <div class="seal" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="30" height="30">
+          <path d="M24 4 L28 16 L41 16 L30.5 23.5 L34.5 36 L24 28.5 L13.5 36 L17.5 23.5 L7 16 L20 16 Z"
+                fill="currentColor"/>
+        </svg>
+      </div>
+      <div>
+        <p class="eyebrow">FastAPI · AI Engineering Track</p>
+        <h1>The Student Ledger</h1>
+        <p class="banner__sub">Every enrolment, entered, indexed, and kept in good standing.</p>
+      </div>
+      <div class="banner__meta">
+        <span class="pill" id="api-status">
+          <span class="dot"></span> connecting…
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+
+    <!-- ===== Stat strip : grade-box cards ===== -->
+    <section class="grade-strip" id="grade-strip" aria-label="Ledger summary">
+      <article class="grade-box">
+        <span class="grade-box__label">Enrolled</span>
+        <span class="grade-box__value" id="stat-total">–</span>
+      </article>
+      <article class="grade-box">
+        <span class="grade-box__label">Average GPA</span>
+        <span class="grade-box__value" id="stat-gpa">–</span>
+      </article>
+      <article class="grade-box">
+        <span class="grade-box__label">Courses Offered</span>
+        <span class="grade-box__value" id="stat-courses">–</span>
+      </article>
+      <article class="grade-box grade-box--accent">
+        <span class="grade-box__label">Leading Course</span>
+        <span class="grade-box__value grade-box__value--small" id="stat-top">–</span>
+      </article>
+    </section>
+
+    <!-- ===== Toolbar ===== -->
+    <section class="toolbar">
+      <div class="toolbar__search">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path d="M21 21l-4.35-4.35m2.1-5.15a7.25 7.25 0 11-14.5 0 7.25 7.25 0 0114.5 0z"
+                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <input type="text" id="search-input" placeholder="Search the ledger by name…" autocomplete="off" />
+      </div>
+      <select id="course-filter" aria-label="Filter by course">
+        <option value="">All courses</option>
+      </select>
+      <button class="btn btn--ghost" id="clear-filters">Clear</button>
+      <button class="btn btn--gold" id="new-entry-btn">
+        <span>+</span> New Entry
+      </button>
+    </section>
+
+    <!-- ===== Index card : add / edit form (hidden by default) ===== -->
+    <section class="index-card" id="form-card" hidden>
+      <div class="index-card__perforation" aria-hidden="true"></div>
+      <form id="student-form">
+        <div class="index-card__head">
+          <h2 id="form-title">New Ledger Entry</h2>
+          <button type="button" class="icon-btn" id="close-form" aria-label="Close form">×</button>
+        </div>
+
+        <input type="hidden" id="student-id" />
+
+        <div class="field-grid">
+          <label class="field">
+            <span>Full name</span>
+            <input type="text" id="f-name" required minlength="2" maxlength="80" placeholder="e.g. Ayesha Malik" />
+          </label>
+
+          <label class="field">
+            <span>Email</span>
+            <input type="email" id="f-email" required placeholder="student@example.com" />
+          </label>
+
+          <label class="field">
+            <span>Age</span>
+            <input type="number" id="f-age" required min="5" max="100" placeholder="21" />
+          </label>
+
+          <label class="field">
+            <span>Course</span>
+            <select id="f-course" required></select>
+          </label>
+
+          <label class="field">
+            <span>GPA <em>(0.0 – 4.0)</em></span>
+            <input type="number" id="f-gpa" step="0.01" min="0" max="4" placeholder="3.50" />
+          </label>
+        </div>
+
+        <p class="form-error" id="form-error" hidden></p>
+
+        <div class="index-card__actions">
+          <button type="button" class="btn btn--ghost" id="cancel-form">Cancel</button>
+          <button type="submit" class="btn btn--forest" id="submit-btn">Save Entry</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ===== Ledger table ===== -->
+    <section class="ledger" aria-label="Student list">
+      <div class="ledger__head">
+        <span class="col col--badge"></span>
+        <span class="col col--name">Student</span>
+        <span class="col col--course">Course</span>
+        <span class="col col--age">Age</span>
+        <span class="col col--gpa">GPA</span>
+        <span class="col col--actions">Actions</span>
+      </div>
+
+      <div id="ledger-body">
+        <!-- rows injected by script.js -->
+      </div>
+
+      <div class="empty-state" id="empty-state" hidden>
+        <p>No entries match this search.</p>
+        <span>Try clearing filters, or add a new student to the ledger.</span>
+      </div>
+    </section>
+
+    <p class="footnote">
+      Built with FastAPI + Pydantic · <a href="/docs" target="_blank" rel="noopener">View interactive API docs →</a>
+    </p>
+  </main>
+
+  <!-- ===== Toast ===== -->
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
