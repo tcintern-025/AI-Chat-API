@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<!--
+  static/index.html
+  ------------------
+  A minimal, dependency-free frontend for manually testing POST /chat
+  in a browser. Plain HTML/CSS/JS on purpose -- your existing project
+  doesn't use a frontend framework, so this doesn't introduce one either.
+
+  Served by FastAPI itself (see the StaticFiles mount added in main.py),
+  so it's loaded from the SAME origin as the API. That matters: it means
+  fetch("/chat") below works with no CORS configuration needed at all.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Book API - AI Chat Test Page</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 640px;
+      margin: 40px auto;
+      background: #f7f7f8;
+      color: #1a1a1a;
+    }
+    h1 { font-size: 1.25rem; }
+    #chat-log {
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 16px;
+      height: 400px;
+      overflow-y: auto;
+      margin-bottom: 12px;
+    }
+    .message { margin-bottom: 12px; line-height: 1.4; }
+    .message .role {
+      font-weight: 600;
+      display: block;
+      font-size: 0.8rem;
+      color: #666;
+      margin-bottom: 2px;
+    }
+    .message.user .role { color: #2563eb; }
+    .message.assistant .role { color: #16a34a; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin-top: 8px; }
+    .loading { color: #666; font-size: 0.9rem; margin-top: 8px; }
+    form { display: flex; gap: 8px; }
+    input[type="text"] {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 1rem;
+    }
+    button {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: white;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    button:disabled { background: #93b4f0; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <h1>AI Chat - test page (talks to POST /chat)</h1>
+  <div id="chat-log"></div>
+  <div id="status"></div>
+  <form id="chat-form">
+    <input type="text" id="prompt-input" placeholder="Ask something..." autocomplete="off" />
+    <button type="submit" id="send-button">Send</button>
+  </form>
+
+  <script>
+    // Keeps the conversation in memory in the BROWSER TAB only.
+    // This mirrors the "client sends history back each time" design of
+    // the API itself -- the server has no memory between requests, so the
+    // frontend is what stores and re-sends the running conversation.
+    const history = [];
+
+    const chatLog = document.getElementById("chat-log");
+    const statusEl = document.getElementById("status");
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("prompt-input");
+    const sendButton = document.getElementById("send-button");
+
+    function appendMessage(role, content) {
+      const div = document.createElement("div");
+      div.className = "message " + role;
+      div.innerHTML = `<span class="role">${role}</span>${content}`;
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function setLoading(isLoading) {
+      sendButton.disabled = isLoading;
+      statusEl.innerHTML = isLoading ? '<div class="loading">Waiting for AI response...</div>' : "";
+    }
+
+    function showError(message) {
+      statusEl.innerHTML = `<div class="error">${message}</div>`;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const prompt = input.value.trim();
+      if (!prompt) return;
+
+      appendMessage("user", prompt);
+      input.value = "";
+      setLoading(true);
+
+      try {
+        const res = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, history }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          // FastAPI's HTTPException responses look like {"detail": "..."}
+          showError(data.detail || "Something went wrong.");
+          return;
+        }
+
+        appendMessage("assistant", data.response);
+
+        // Grow the running history so the NEXT request includes this turn.
+        history.push({ role: "user", content: prompt });
+        history.push({ role: "assistant", content: data.response });
+      } catch (err) {
+        showError("Could not reach the server. Is it running?");
+      } finally {
+        setLoading(false);
+      }
+    });
+  </script>
+</body>
+</html>
